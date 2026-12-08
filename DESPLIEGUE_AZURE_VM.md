@@ -20,6 +20,7 @@ Guía para publicar la API (Laravel 12 + Passport) y la web (Flutter Web) en una
 
 ## Variables a reemplazar
 - `IP_PUBLICA` → IP pública de la VM en Azure (**`68.211.178.7`**).
+- `DOMINIO` → dominio comprado (ej. `caserita.app`). Reemplázalo en Nginx, `.env` y al compilar Flutter.
 - `<TU_REPO_GIT>` → URL del repositorio.
 - `azureuser` → usuario SSH de la VM (ajústalo si es otro).
 - `CLAVE_DB` → contraseña fuerte para el usuario MySQL.
@@ -35,11 +36,38 @@ Guía para publicar la API (Laravel 12 + Passport) y la web (Flutter Web) en una
 ---
 
 ## 0. Abrir puertos en Azure (NSG)
-Portal → VM → *Networking* → *Add inbound port rule*: permitir **22 (SSH)** y **80 (HTTP)**.
+Portal → VM → *Networking* → *Add inbound port rule*: permitir **22 (SSH)**, **80 (HTTP)** y **443 (HTTPS)**.
 
+### Paso 2 detallado: abrir HTTPS (443)
+
+#### En Azure Portal (NSG)
+1. Entra a [portal.azure.com](https://portal.azure.com) → **Máquinas virtuales** → selecciona tu VM.
+2. Menú izquierdo: **Redes** / **Networking** → clic en **Agregar regla de puerto de entrada** (*Add inbound port rule*).
+3. Completa:
+   - **Origen (Source):** `Any`
+   - **Intervalos de puertos de origen:** `*`
+   - **Destino (Destination):** `Any`
+   - **Servicio (Service):** `HTTPS` (rellena el puerto 443) *(o en puertos de destino pon `443`)*
+   - **Protocolo:** `TCP`
+   - **Acción:** `Allow` / `Permitir`
+   - **Prioridad:** la que sugiera (ej. `310`), debe ser única y menor que reglas de denegación
+   - **Nombre:** `Allow-HTTPS-443`
+4. Clic en **Agregar/Save**.
+
+> Nota: si en *Redes* ves un NSG asociado a la NIC y otro a la subred, agrega la regla en el NSG que tenga las reglas efectivas (normalmente el de la NIC).
+
+#### En la VM (ufw)
+Conéctate por SSH a la VM y ejecuta:
 ```bash
 sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw --force enable
+sudo ufw status
 ```
+Debe aparecer `80` y `443` (`Nginx Full`) como `ALLOW`.
+
+#### Verificación
+- Azure: en *Redes* debe verse la regla `Allow-HTTPS-443` permitida.
+- VM: `sudo ufw status numbered`
+- Nginx escuchará en 443 recién después de instalar el certificado (sección 7.1); abrir el puerto ahora evita bloqueos cuando se active SSL.
 
 > El NSG de Azure y `ufw` son firewalls independientes: abre los puertos en **ambos**.
 
@@ -260,7 +288,7 @@ sudo tee /etc/nginx/sites-available/maguita >/dev/null <<'EOF'
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
-    server_name _;
+    server_name DOMINIO www.DOMINIO;
 
     root /home/azureuser/maguita/web;
     index index.html;
@@ -295,10 +323,70 @@ sudo rm -f /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
+## 7.1 Dominio y HTTPS (Cloudflare)
+
+### 1) DNS en Cloudflare
+En Cloudflare → **DNS → Records** crea:
+- `A`  **Name:** `@`  **IPv4:** `IP_PUBLICA`  **Proxy:** `DNS only` (gris) mientras emites el certificado.
+- `CNAME` **Name:** `www` **Target:** `DOMINIO` **Proxy:** `DNS only` (gris).
+
+Verifica propagación:
+```bash
+dig +short DOMINIO
+curl -I http://DOMINIO
+```
+
+### 2) Ajustar Laravel al dominio (en la VM)
+En `canasta_familiar_api/.env`:
+```ini
+APP_URL=https://DOMINIO
+```
+Luego:
+```bash
+cd /home/azureuser/maguita/canasta_familiar_api
+php artisan config:clear && php artisan cache:clear && php artisan config:cache
+```
+
+### 3) Emitir SSL con Let's Encrypt
+Instala certbot y genera el certificado (Nginx debe responder por puerto 80 con `server_name DOMINIO`):
+```bash
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d DOMINIO -d www.DOMINIO
+sudo nginx -t && sudo systemctl reload nginx
+```
+Certbot configurará `listen 443 ssl` y la redirección HTTP→HTTPS.
+
+Notas importantes:
+- Usa el **dominio real/FQDN** (ej. `caserita.com`), no solo `caserita`. Si no incluye un punto, Let's Encrypt falla con `Domain name needs at least one dot`.
+- Antes de ejecutar certbot, confirma que el dominio apunta a la VM: `dig +short DOMINIO` debe devolver `IP_PUBLICA`.
+- El correo que pide certbot es para avisos de renovación/seguridad.
+- Si aparece `UnexpectedValueException ... storage/logs/laravel.log ... Permission denied` al correr comandos artisan, corrige permisos y reintenta:
+  ```bash
+  cd /home/azureuser/maguita/canasta_familiar_api
+  sudo chown -R $USER:www-data storage bootstrap/cache
+  sudo chmod -R ug+rwX storage bootstrap/cache
+  ```
+
+### 4) Recompilar Flutter con el dominio (en tu Mac)
+La URL de API queda incrustada en el build web, por eso hay que recompilar:
+```bash
+cd "/Users/danieldelgado/Documents/Pukara Soft/maguita/canasta_familiar_app"
+flutter clean && flutter pub get
+flutter build web --release --dart-define=API_BASE_URL=https://DOMINIO/api
+scp -r build/web/* azureuser@IP_PUBLICA:/home/azureuser/maguita/web/
+```
+
+### 5) (Opcional) Activar proxy naranja de Cloudflare
+Cuando HTTPS funcione en origen:
+- En Cloudflare activa el proxy (naranja) en los registros.
+- En **SSL/TLS** selecciona **Full (strict)**.
+- Renueva certificado automáticamente: `sudo systemctl status certbot.timer`.
+
 ## 8. Verificar
 ```bash
-curl -I http://IP_PUBLICA/    # esperado: HTTP/1.1 200 OK
-curl -s -X POST http://IP_PUBLICA/api/iniciar-sesion \
+curl -I http://IP_PUBLICA/    # esperado: HTTP/1.1 200 OK (o redirección a HTTPS si ya hay certbot)
+curl -I https://DOMINIO/      # esperado: HTTP/2 200
+curl -s -X POST https://DOMINIO/api/iniciar-sesion \
   -H 'Content-Type: application/json' -H 'Accept: application/json' \
   -d '{"correo":"admin@caserita.com","contrasena":"password"}'
 ```
@@ -307,7 +395,7 @@ curl -s -X POST http://IP_PUBLICA/api/iniciar-sesion \
 - Si `/` da **500** → falta `index.html` o `www-data` no puede leer (ver Troubleshooting).
 - Si `/api` da **`File not found.`** → PHP-FPM no puede leer `public/index.php` (permisos).
 
-Abrir `http://IP_PUBLICA` para la web.
+Abrir `https://DOMINIO` para la web.
 
 ---
 
@@ -490,8 +578,7 @@ Notas:
 - Cambiar contraseñas de los usuarios sembrados.
 - `chmod 600 /home/azureuser/maguita/canasta_familiar_api/.env` (no debe ser
   legible por otros usuarios) y nunca commitear `.env`.
-- Migrar a **HTTPS** cuando haya dominio: `certbot`, `listen 443 ssl`, actualizar
-  `APP_URL` y recompilar Flutter con `https://DOMINIO/api`.
+- Mantener **HTTPS** activo (certificado renovado) y `APP_URL`/build Flutter apuntando al dominio (`https://DOMINIO/api`).
 - `APP_DEBUG=false` en producción (ya incluido).
 - Considerar mover el proyecto fuera de `/home` (p. ej. `/var/www/maguita`) en
   lugar de habilitar `chmod o+x /home/azureuser`.
