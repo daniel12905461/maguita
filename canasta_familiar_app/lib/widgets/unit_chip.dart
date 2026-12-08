@@ -40,7 +40,7 @@ class UnitChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              unidad.etiqueta,
+              '${unidad.etiqueta}  Bs ${unidad.precio}',
               style: TextStyle(
                 color: theme.colorScheme.onPrimaryContainer,
                 fontWeight: FontWeight.w600,

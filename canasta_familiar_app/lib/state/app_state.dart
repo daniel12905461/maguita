@@ -118,19 +118,16 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> inicializar() async {
-    if (!autenticado) return;
-
-    _cargando = true;
-    notifyListeners();
-
-    try {
-      final usuario = await _autenticacion.yo();
-      _aplicarUsuario(usuario);
-    } catch (_) {
-      await cerrarSesion(notificar: false);
-      _cargando = false;
+    if (autenticado) {
+      _cargando = true;
       notifyListeners();
-      return;
+
+      try {
+        final usuario = await _autenticacion.yo();
+        _aplicarUsuario(usuario);
+      } catch (_) {
+        await cerrarSesion(notificar: false);
+      }
     }
 
     await Future.wait([

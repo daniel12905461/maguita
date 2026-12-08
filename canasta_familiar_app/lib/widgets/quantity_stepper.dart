@@ -26,11 +26,14 @@ class QuantityStepper extends StatelessWidget {
           onPressed: () => onCambiar(-1),
         ),
         SizedBox(
-          width: compacto ? 28 : 36,
+          width: compacto ? 22 : 36,
           child: Center(
             child: Text(
               '$cantidad',
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: compacto ? 13 : 14,
+              ),
             ),
           ),
         ),
@@ -61,7 +64,7 @@ class _BotonStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final size = compacto ? 30.0 : 34.0;
+    final size = compacto ? 24.0 : 34.0;
 
     return InkWell(
       onTap: habilitado ? onPressed : null,
@@ -77,7 +80,7 @@ class _BotonStepper extends StatelessWidget {
         ),
         child: Icon(
           icono,
-          size: compacto ? 16 : 18,
+          size: compacto ? 14 : 18,
           color: habilitado
               ? theme.colorScheme.onPrimaryContainer
               : theme.colorScheme.onSurfaceVariant,

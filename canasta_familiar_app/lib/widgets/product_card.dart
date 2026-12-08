@@ -31,10 +31,52 @@ class ProductCard extends StatelessWidget {
         children: [
           InkWell(
             onTap: onAbrirDetalle,
-            child: Container(
-              height: 88,
-              color: theme.colorScheme.surfaceContainerHighest,
-              child: ImagenProducto(producto: producto),
+            child: Stack(
+              children: [
+                Container(
+                  height: 88,
+                  width: double.infinity,
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  child: ImagenProducto(producto: producto),
+                ),
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: producto.agotado
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.primary,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      producto.estadoTexto,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 8,
+                  right: 8,
+                  bottom: 8,
+                  child: Text(
+                    producto.nombre,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                      shadows: [Shadow(blurRadius: 6, color: Colors.black87)],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Padding(
@@ -42,71 +84,41 @@ class ProductCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                InkWell(
-                  onTap: onAbrirDetalle,
-                  child: Text(
-                    producto.nombre,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  producto.estadoTexto,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: producto.agotado
-                        ? theme.colorScheme.error
-                        : theme.colorScheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 8),
                 Row(
                   children: [
-                    UnitChip(
-                      unidad: unidad,
-                      unidades: producto.unidades,
-                      onCambiar: (nueva) =>
-                          estado.cambiarUnidadTarjeta(producto, nueva),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: UnitChip(
+                          unidad: unidad,
+                          unidades: producto.unidades,
+                          onCambiar: (nueva) =>
+                              estado.cambiarUnidadTarjeta(producto, nueva),
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Bs ${unidad.precio}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (producto.agotado)
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton(
-                      onPressed: null,
-                      child: Text('Agotado'),
-                    ),
-                  )
-                else ...[
-                  if (cantidad == 0)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: InkWell(
+                    const SizedBox(width: 8),
+                    if (producto.agotado)
+                      Text(
+                        'Agotado',
+                        style: TextStyle(color: theme.colorScheme.error),
+                      )
+                    else if (cantidad == 0)
+                      InkWell(
                         onTap: () =>
                             estado.cambiarCantidadTarjeta(producto, unidad, 1),
                         child: CircleAvatar(
+                          radius: 14,
                           backgroundColor: theme.colorScheme.primaryContainer,
                           child: Icon(
                             Icons.add,
+                            size: 16,
                             color: theme.colorScheme.onPrimaryContainer,
                           ),
                         ),
-                      ),
-                    )
-                  else
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: QuantityStepper(
+                      )
+                    else
+                      QuantityStepper(
                         cantidad: cantidad,
                         compacto: true,
                         onCambiar: (delta) => estado.cambiarCantidadTarjeta(
@@ -115,7 +127,9 @@ class ProductCard extends StatelessWidget {
                           delta,
                         ),
                       ),
-                    ),
+                  ],
+                ),
+                if (!producto.agotado) ...[
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,

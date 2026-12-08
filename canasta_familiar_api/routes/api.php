@@ -16,15 +16,17 @@ use Illuminate\Support\Facades\Route;
 Route::post('/registrar', [AuthController::class, 'registrar']);
 Route::post('/iniciar-sesion', [AuthController::class, 'iniciarSesion']);
 
+// Catálogo público (sin autenticación).
+Route::get('/categorias', [CategoriaController::class, 'index']);
+Route::get('/productos', [ProductoController::class, 'index']);
+Route::get('/productos/{producto}', [ProductoController::class, 'show']);
+Route::get('/productos/{producto}/unidades', [ProductoUnidadController::class, 'index']);
+
 Route::middleware('auth:api')->group(function (): void {
     Route::post('/cerrar-sesion', [AuthController::class, 'cerrarSesion']);
     Route::get('/me', [AuthController::class, 'yo']);
 
-    Route::get('/categorias', [CategoriaController::class, 'index']);
     Route::get('/unidades', [UnidadController::class, 'index']);
-    Route::get('/productos', [ProductoController::class, 'index']);
-    Route::get('/productos/{producto}', [ProductoController::class, 'show']);
-    Route::get('/productos/{producto}/unidades', [ProductoUnidadController::class, 'index']);
 
     Route::get('/clientes', [ClienteController::class, 'index']);
     Route::post('/clientes', [ClienteController::class, 'store']);

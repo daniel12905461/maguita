@@ -51,16 +51,16 @@ class _CatalogoViewState extends State<CatalogoView>
 
     final productos = estado.productosFiltrados();
 
-    return Column(
+    final contenido = Column(
       children: [
-        if (estado.busquedaActiva)
-          _BarraBusqueda(
-            controlador: _busqueda,
-            foco: _foco,
-            estado: estado,
-            onActivar: _activarBusqueda,
-            onCerrar: _cerrarBusqueda,
-          ),
+        _BarraBusqueda(
+          controlador: _busqueda,
+          foco: _foco,
+          estado: estado,
+          onActivar: _activarBusqueda,
+          onCerrar: _cerrarBusqueda,
+          activa: estado.busquedaActiva,
+        ),
         if (estado.error != null)
           MaterialBanner(
             content: Text(estado.error!),
@@ -101,15 +101,15 @@ class _CatalogoViewState extends State<CatalogoView>
               ? const Center(child: Text('No se encontraron productos.'))
               : LayoutBuilder(
                   builder: (context, restricciones) {
-                    final ancho = (restricciones.maxWidth - 36) / 2;
+                    final ancho = (restricciones.maxWidth - 8) / 2;
                     final columnas = ancho >= 150 ? 2 : 1;
                     return GridView.builder(
                       controller: estado.scrollCatalogo,
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                      padding: const EdgeInsets.fromLTRB(2, 4, 2, 8),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: columnas,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 2,
+                        mainAxisSpacing: 2,
                         childAspectRatio: ancho >= 150 ? 0.72 : 0.95,
                       ),
                       itemCount: productos.length,
@@ -127,6 +127,8 @@ class _CatalogoViewState extends State<CatalogoView>
         ),
       ],
     );
+
+    return contenido;
   }
 }
 
@@ -137,6 +139,7 @@ class _BarraBusqueda extends StatelessWidget {
     required this.estado,
     required this.onActivar,
     required this.onCerrar,
+    required this.activa,
   });
 
   final TextEditingController controlador;
@@ -144,6 +147,7 @@ class _BarraBusqueda extends StatelessWidget {
   final AppState estado;
   final VoidCallback onActivar;
   final VoidCallback onCerrar;
+  final bool activa;
 
   @override
   Widget build(BuildContext context) {
@@ -153,14 +157,20 @@ class _BarraBusqueda extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
       child: Row(
         children: [
-          IconButton(icon: const Icon(Icons.arrow_back), onPressed: onCerrar),
+          if (activa)
+            IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: onCerrar,
+            ),
           Expanded(
             child: TextField(
               controller: controlador,
               focusNode: foco,
-              autofocus: true,
               onTap: onActivar,
-              onChanged: estado.cambiarConsulta,
+              onChanged: (valor) {
+                estado.activarBusqueda();
+                estado.cambiarConsulta(valor);
+              },
               onSubmitted: (_) {
                 estado.confirmarBusqueda();
                 foco.unfocus();
@@ -178,14 +188,19 @@ class _BarraBusqueda extends StatelessWidget {
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () {
-              controlador.clear();
-              estado.cambiarConsulta('');
-              foco.requestFocus();
-            },
-          ),
+          if (activa || controlador.text.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.close),
+              onPressed: () {
+                controlador.clear();
+                estado.cambiarConsulta('');
+                if (activa) {
+                  foco.requestFocus();
+                } else {
+                  foco.unfocus();
+                }
+              },
+            ),
         ],
       ),
     );

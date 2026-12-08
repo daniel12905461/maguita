@@ -30,7 +30,8 @@ class AppConfig {
 
   /// Backend local. Para el emulador de Android usar
   /// `--dart-define=API_BASE_URL_LOCAL=http://10.0.2.2:8000/api`.
-  static const String localPorDefecto = 'http://localhost:8000/api';
+  // static const String localPorDefecto = 'http://localhost:8000/api';
+  static const String localPorDefecto = 'http://10.0.2.2:8000/api';
 
   /// Backend desplegado en la VM de Azure.
   static const String publicoPorDefecto = 'http://68.211.178.7/api';
